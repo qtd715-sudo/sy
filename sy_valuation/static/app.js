@@ -264,12 +264,10 @@ async function renderAnalysisPage(root, params) {
   // 3개 API 병렬 호출 (sy_evaluate + valuation + recommend)
   const q = params.q || "";
   root.innerHTML = `
-    <h1 class="page-title">종합 분석<span class="muted">／ SY + MULTI-MODEL + DECISION</span></h1>
-    ${metaStrip('§04·ANALYSIS', 'SY 평가법', '9-모델 비교', '뉴스 감성 + 의사결정')}
-    <p class="page-sub">SY 평가법(3접근법) + 다중모델(9개) + 뉴스 감성 + 변동성 → 단기/장기 의사결정 한 화면.</p>
+    <h1 class="page-title">종합 분석</h1>
 
     <form id="anaForm" class="page-search">
-      <input id="anaInp" type="text" value="${escapeHtml(q)}" placeholder="🔍 기업명 또는 종목코드 — 예: 삼성전자, 엠로, 005930" autocomplete="off">
+      <input id="anaInp" type="text" value="${escapeHtml(q)}" placeholder="기업명 또는 종목코드" autocomplete="off">
       <button type="submit">분석</button>
     </form>
 
@@ -286,7 +284,7 @@ async function renderAnalysisPage(root, params) {
   if (!q) return;
 
   const out = $("#anaResult");
-  out.innerHTML = `<div class="loading">분석 중… (SY + 다중모델 + 뉴스 감성 병렬 호출)</div>`;
+  out.innerHTML = `<div class="loading">불러오는 중…</div>`;
 
   try {
     // 3개 API 병렬 호출 — 어느 하나 실패해도 나머지 표시
@@ -310,159 +308,78 @@ async function renderAnalysisPage(root, params) {
 }
 
 function renderAnalysisContent({ sy, val, rec, q }) {
-  // ─── 종목 헤더 ───────────────────────────────────────────────
+  // 시안(간결화): 결론(액션·가격대) → SY vs 다중모델 → 시그널 3개 → 사유·리스크(접기).
   const name   = sy?.name   || val?.financials?.name   || q;
   const ticker = sy?.ticker || val?.financials?.ticker || q;
-  const sector = sy?.sector || val?.financials?.sector || "—";
   const price  = sy?.current_price || val?.financials?.current_price || 0;
-  const mcap   = sy?.market_cap || (val ? (val.financials?.current_price || 0) * (val.financials?.shares_outstanding || 0) : 0);
-  const market = sy?.inputs?.market || "—";
+  const r = rec?.recommendation || null;
 
-  // ─── SY 결과 ────────────────────────────────────────────────
-  const syBlock = sy ? `
-    <div class="card analysis-block">
-      <h3>SY 평가법 <span class="muted" style="font-size:11px">／ 3접근법 통합</span>
-        <a class="sim-link" href="#/sim?q=${encodeURIComponent(ticker)}">가정 바꿔보기 →</a></h3>
-      <table class="kpi-table">
-        <tr><td>수익가치 (min/mid/max)</td>
-            <td class="right">${fmt.bigKrw(sy.income_min)} / <b>${fmt.bigKrw(sy.income_mid)}</b> / ${fmt.bigKrw(sy.income_max)}</td></tr>
-        <tr><td>자산가치 (min/mid/max)</td>
-            <td class="right">${fmt.bigKrw(sy.asset_min)} / <b>${fmt.bigKrw(sy.asset_mid)}</b> / ${fmt.bigKrw(sy.asset_max)}</td></tr>
-        <tr><td>상대가치 (min/mid/max)</td>
-            <td class="right">${fmt.bigKrw(sy.market_min)} / <b>${fmt.bigKrw(sy.market_mid)}</b> / ${fmt.bigKrw(sy.market_max)}</td></tr>
-        <tr class="separator"><td>기업가치 mid</td><td class="right"><b>${fmt.bigKrw(sy.enterprise_mid)}</b></td></tr>
-        <tr><td>적정가 mid</td><td class="right"><b>${fmt.krw(sy.fair_price_mid)}</b></td></tr>
-        <tr><td>상승률 mid</td><td class="right ${sy.upside_mid >= 0 ? 'pos' : 'neg'}"><b>${fmt.pct(sy.upside_mid)}</b></td></tr>
-        <tr><td>등급</td><td class="right"><span class="rating-tag rating-${(sy.rating||'').toLowerCase()}">${sy.rating || '-'}</span></td></tr>
-      </table>
-    </div>
-  ` : `<div class="card analysis-block muted">SY 평가법 응답 실패</div>`;
-
-  // ─── 다중모델 결과 ────────────────────────────────────────
-  let multiBlock;
-  if (val && val.valuation) {
-    const v = val.valuation;
-    const byModel = v.by_model || {};
-    const entries = Object.entries(byModel).filter(([_, vv]) => vv > 0);
-    const median = entries.length ? medianOf(entries.map(([_, vv]) => vv)) : 0;
-    multiBlock = `
-      <div class="card analysis-block">
-        <h3>다중모델 평가 <span class="muted" style="font-size:11px">／ 9개 모델 비교</span></h3>
-        <table class="kpi-table">
-          ${entries.map(([k, vv]) => `<tr><td>${modelLabel(k)}</td><td class="right">${fmt.bigKrw(vv)}</td></tr>`).join("")}
-          <tr class="separator"><td>Median</td><td class="right"><b>${fmt.bigKrw(median)}</b></td></tr>
-          <tr><td>적정주가 (가중평균)</td><td class="right"><b>${fmt.krw(v.fair_price)}</b></td></tr>
-          <tr><td>상승여력</td><td class="right ${v.upside >= 0 ? 'pos' : 'neg'}"><b>${fmt.pct(v.upside)}</b></td></tr>
-          <tr><td>등급</td><td class="right"><span class="rating-tag rating-${(v.rating||'').toLowerCase()}">${v.rating || '-'}</span></td></tr>
-        </table>
+  const decision = r ? `
+    <div class="card verdict">
+      <div class="verdict-head">
+        <span class="verdict-action">${escapeHtml(r.action || '-')}</span>
+        <span class="verdict-meta">${escapeHtml(r.horizon || '-')} · 신뢰도 ${((r.confidence || 0) * 100).toFixed(0)}%</span>
       </div>
-    `;
-  } else {
-    multiBlock = `<div class="card analysis-block muted">다중모델 평가 응답 실패</div>`;
-  }
+      <div class="verdict-grid">
+        <div><span>매수 진입</span><span class="buy">${r.short_term_buy_zone ? fmt.krw(r.short_term_buy_zone) : '-'}</span></div>
+        <div><span>목표가</span><span>${r.short_term_sell_zone ? fmt.krw(r.short_term_sell_zone) : '-'}</span></div>
+        <div><span>손절가</span><span class="stop">${r.stop_loss ? fmt.krw(r.stop_loss) : '-'}</span></div>
+      </div>
+    </div>` : `<div class="card muted">의사결정 응답 실패</div>`;
 
-  // ─── 비교 분석 ─────────────────────────────────────────────
-  let compareBlock = "";
-  if (sy && val && val.valuation) {
+  const modelCard = (label, fair, up, rating) => `
+    <div class="card model-card">
+      <span class="muted">${label}</span>
+      <span class="model-fair">${fair ? fmt.krw(fair) : '-'}</span>
+      <div class="model-foot"><span class="${(up || 0) >= 0 ? 'pos' : 'neg'}">${up == null ? '-' : fmt.pct(up)}</span>
+        <span class="rating-chip outline">${escapeHtml(rating || '-')}</span></div>
+    </div>`;
+  const syCard = sy ? modelCard("SY 적정가", sy.fair_price_mid, sy.upside_mid, sy.rating) : `<div class="card muted">SY 응답 실패</div>`;
+  const vv = val?.valuation;
+  const multiCard = vv ? modelCard("다중모델 적정가", vv.fair_price, vv.upside, vv.rating) : `<div class="card muted">다중모델 응답 실패</div>`;
+
+  let interp = "";
+  if (sy && vv) {
     const syMid = sy.enterprise_mid || 0;
-    const multiMidEntries = Object.values(val.valuation.by_model || {}).filter(v => v > 0);
-    const multiMid = multiMidEntries.length ? medianOf(multiMidEntries) : 0;
+    const ms = Object.values(vv.by_model || {}).filter(x => x > 0);
+    const multiMid = ms.length ? medianOf(ms) : 0;
     if (syMid > 0 && multiMid > 0) {
       const gap = (multiMid - syMid) / syMid;
-      let interp;
-      if (Math.abs(gap) < 0.20) interp = "두 모델 일치 — 신뢰도↑";
-      else if (gap > 0.50)  interp = "다중모델이 더 낙관 — SY는 자산가치 보수";
-      else if (gap < -0.50) interp = "SY가 더 낙관 — 다중모델은 수익성 보수";
-      else interp = "두 모델 격차 보통 — 모델별 가정 차이";
-      compareBlock = `
-        <div class="card">
-          <h3>📊 비교 분석</h3>
-          <div class="muted" style="margin-bottom:6px">SY mid ${fmt.bigKrw(syMid)} vs 다중모델 median ${fmt.bigKrw(multiMid)}</div>
-          <div style="font-size:13px">${escapeHtml(interp)}</div>
-        </div>
-      `;
+      interp = Math.abs(gap) < 0.20 ? "두 모델 일치 — 신뢰도 높음"
+             : gap > 0.50 ? "다중모델이 더 낙관적"
+             : gap < -0.50 ? "SY가 더 낙관적"
+             : "두 모델 격차 보통";
     }
   }
 
-  // ─── 뉴스 감성 / 변동성 ─────────────────────────────────────
-  let sentBlock = "";
-  if (rec && rec.recommendation) {
-    const r = rec.recommendation;
-    const sentScore = (r.news_sentiment || 0);
-    const sentLabel = sentScore > 0.20 ? "긍정" : sentScore < -0.20 ? "부정" : "중립";
-    const sentCls = sentScore > 0.20 ? "pos" : sentScore < -0.20 ? "neg" : "muted";
-    sentBlock = `
-      <div class="card">
-        <h3>📰 시장 시그널</h3>
-        <div class="grid-3">
-          <div class="kpi"><div class="label">뉴스 감성</div>
-            <div class="value ${sentCls}">${(sentScore * 100).toFixed(0)}</div>
-            <div class="sub">${sentLabel} (-100 ~ +100)</div></div>
-          <div class="kpi"><div class="label">변동성 (연환산)</div>
-            <div class="value">${r.volatility_pct ? r.volatility_pct.toFixed(1) + '%' : '-'}</div>
-            <div class="sub">일간 표준편차 × √252</div></div>
-          <div class="kpi"><div class="label">호라이즌</div>
-            <div class="value">${r.horizon || '-'}</div>
-            <div class="sub">단기 / 장기 / 관망</div></div>
-        </div>
-      </div>
-    `;
+  let signals = "";
+  if (r) {
+    const sc = r.news_sentiment || 0;
+    const label = sc > 0.20 ? "긍정" : sc < -0.20 ? "부정" : "중립";
+    const cls = sc > 0.20 ? "pos" : sc < -0.20 ? "neg" : "";
+    signals = `
+      <div class="card sum-card"><div class="sum-grid">
+        <div><span class="muted">뉴스 감성</span><span class="${cls}">${(sc * 100).toFixed(0)} ${label}</span></div>
+        <div><span class="muted">변동성</span><span>${r.volatility_pct ? r.volatility_pct.toFixed(1) + '%' : '-'}</span></div>
+        <div><span class="muted">호라이즌</span><span>${escapeHtml(r.horizon || '-')}</span></div>
+      </div></div>`;
   }
 
-  // ─── 의사결정 ───────────────────────────────────────────────
-  let decBlock = "";
-  if (rec && rec.recommendation) {
-    const r = rec.recommendation;
-    decBlock = `
-      <div class="card">
-        <h3>🎯 의사결정</h3>
-        <div class="muted" style="margin-bottom:8px">호라이즌: <b>${escapeHtml(r.horizon || '-')}</b> · 액션: <b>${escapeHtml(r.action || '-')}</b> · 신뢰도: <b>${((r.confidence||0)*100).toFixed(0)}%</b></div>
-        <table class="kpi-table">
-          ${r.short_term_buy_zone   ? `<tr><td>매수 진입가</td><td class="right pos"><b>${fmt.krw(r.short_term_buy_zone)} 이하</b></td></tr>` : ""}
-          ${r.short_term_sell_zone  ? `<tr><td>매도 목표가</td><td class="right"><b>${fmt.krw(r.short_term_sell_zone)}</b></td></tr>` : ""}
-          ${r.stop_loss             ? `<tr><td>손절가</td><td class="right neg"><b>${fmt.krw(r.stop_loss)}</b></td></tr>` : ""}
-        </table>
-        ${r.long_term_thesis?.length ? `
-          <h4 style="margin-top:14px">장기 투자 사유</h4>
-          <ul class="thesis">${r.long_term_thesis.map(t => `<li>${escapeHtml(t)}</li>`).join("")}</ul>
-        ` : ""}
-        ${r.risks?.length ? `
-          <h4 style="margin-top:14px">⚠ 리스크</h4>
-          <ul class="risk-list">${r.risks.map(rk => `<li>${escapeHtml(rk)}</li>`).join("")}</ul>
-        ` : ""}
-      </div>
-    `;
-  }
-
-  // ─── 헤더 KPI ───────────────────────────────────────────────
-  const upside = sy?.upside_mid ?? val?.valuation?.upside ?? 0;
-  const fairPrice = sy?.fair_price_mid ?? val?.valuation?.fair_price ?? 0;
-  const rating = sy?.rating ?? val?.valuation?.rating ?? '-';
+  const folds = r ? `
+    <details class="card fold"><summary><span>장기 투자 사유 <span class="muted">${(r.long_term_thesis || []).length}건</span></span></summary>
+      ${(r.long_term_thesis || []).length ? `<ul class="thesis">${r.long_term_thesis.map(t => `<li>${escapeHtml(t)}</li>`).join("")}</ul>` : `<div class="muted">없음</div>`}
+    </details>
+    <details class="card fold"><summary><span>리스크 <span class="muted">${(r.risks || []).length}건</span></span></summary>
+      ${(r.risks || []).length ? `<ul class="risk-list">${r.risks.map(t => `<li>${escapeHtml(t)}</li>`).join("")}</ul>` : `<div class="muted">없음</div>`}
+    </details>` : "";
 
   return `
-    <div class="grid-4">
-      <div class="kpi"><div class="label">종목</div>
-        <div class="value">${escapeHtml(name)}</div>
-        <div class="sub">${escapeHtml(ticker)} · ${escapeHtml(sector)} · ${escapeHtml(market)}</div></div>
-      <div class="kpi"><div class="label">현재가</div>
-        <div class="value">${fmt.krw(price)}</div>
-        <div class="sub">시총 ${fmt.bigKrw(mcap)}</div></div>
-      <div class="kpi"><div class="label">적정가 (SY)</div>
-        <div class="value">${fmt.krw(fairPrice)}</div>
-        <div class="sub">3접근법 통합 mid</div></div>
-      <div class="kpi"><div class="label">상승률</div>
-        <div class="value ${upside>=0?'pos':'neg'}">${fmt.pct(upside)}</div>
-        <div class="sub"><span class="rating-tag rating-${(rating||'').toLowerCase()}">${rating}</span></div></div>
-    </div>
-
-    <div class="grid-2">
-      ${syBlock}
-      ${multiBlock}
-    </div>
-
-    ${compareBlock}
-    ${sentBlock}
-    ${decBlock}
+    <div class="stock-head"><h2>${escapeHtml(name)}</h2><span class="muted">${escapeHtml(ticker)} · ${fmt.krw(price)}</span></div>
+    ${decision}
+    <div class="grid-2 pair">${syCard}${multiCard}</div>
+    ${interp ? `<div class="muted interp">${interp}</div>` : ""}
+    ${signals}
+    ${folds}
   `;
 }
 
@@ -572,7 +489,7 @@ function fmtDateKST(dateStr) {
 function asOfLine(label, dateOrTs, extra) {
   const k = _kst(dateOrTs);
   const when = k ? `${todayKST(dateOrTs)} ${nowKST(dateOrTs)}` : "정적 샘플";
-  return `<div class="as-of">📅 <strong>${label}</strong> ${when}${extra ? ` · ${extra}` : ""}</div>`;
+  return `<div class="as-of"><strong>${label}</strong> ${when}${extra ? ` · ${extra}` : ""}</div>`;
 }
 // 여러 timestamp(초 또는 ms) 중 가장 최신 시각
 function maxTimestamp(values) {
@@ -591,57 +508,66 @@ function metaStrip(...parts) {
 }
 
 // ---------- DASHBOARD ----------
+// 시안(간결화): 제목 + 갱신 시각 한 줄 → 지표 타일 → 저평가 Top 5 카드 → 뉴스 3건.
 async function renderDashboard(root) {
   root.innerHTML = `
-    <h1 class="page-title">시장을 한눈에<span class="muted">／ MARKET PULSE</span></h1>
-    ${metaStrip('§01·DASHBOARD', '12 INDICATORS', 'NEWS · LIVE', 'TOP-5 SCREENER')}
-    <p class="page-sub">주요 지수·환율·채권금리·원자재 시세 + 12개 시장 토픽 뉴스 + 저평가 Top5 미리보기. 5분 주기 자동 갱신.</p>
-
-    <div id="commodGroups" class="loading">시세 불러오는 중…</div>
-
-    <div class="card">
-      <h3>저평가 Top 5 <a href="#/undervalued" style="float:right;font-size:12px">전체 보기 →</a></h3>
-      <div id="under5" class="loading">불러오는 중…</div>
+    <div class="title-row">
+      <h1 class="page-title">오늘의 시장</h1>
+      <span id="dashAsOf" class="muted"></span>
     </div>
 
-    <h2 class="page-title" style="margin-top:24px">📊 시장 종합 뉴스</h2>
-    <p class="page-sub">코스피 · 코스닥 · 미국/유럽/일본/중국 증시 · 환율 · 금리 · 채권 · 원유 · 원자재 · 농산물</p>
-    <div id="marketNews" class="loading">불러오는 중…</div>
+    <div id="commodGroups" class="loading">불러오는 중…</div>
+
+    <section class="dash-section">
+      <div class="section-head"><h2>저평가 Top 5</h2><a href="#/multi?tab=screener">전체 보기 →</a></div>
+      <div id="under5" class="loading">불러오는 중…</div>
+    </section>
+
+    <section class="dash-section">
+      <div class="section-head"><h2>뉴스</h2><a href="#/news">더보기 →</a></div>
+      <div id="marketNews" class="loading">불러오는 중…</div>
+    </section>
   `;
 
   api("/api/commodities").then(groups => {
-    const html = Object.entries(groups).map(([name, list]) => {
-      const latest = maxTimestamp(list.map(q => q.timestamp));
-      return `
-        <div class="card">
-          <h3>${escapeHtml(name)} <span class="muted">(${list.length})</span></h3>
-          ${renderQuoteTable(list)}
-          ${asOfLine("시세", latest, "Yahoo Finance")}
-        </div>
-      `;
-    }).join("");
-    $("#commodGroups").innerHTML = html || `<div class="card error">시세 데이터를 불러오지 못했습니다 (네트워크/방화벽). 인터넷 연결된 환경에서 자동 채워집니다.</div>`;
+    const all = Object.values(groups).flat();
+    const latest = maxTimestamp(all.map(q => q.timestamp));
+    if (latest) $("#dashAsOf").textContent = `${nowKST(latest).replace(" KST", "")} 갱신`;
+    $("#commodGroups").className = "";
+    $("#commodGroups").innerHTML = all.length ? `<div class="quote-grid" id="quoteGrid">${all.map((q, i) => `
+      <div class="quote-tile${i >= 6 ? " extra" : ""}">
+        <span class="name">${escapeHtml(q.name)}</span>
+        <span class="price">${fmt.num(q.price, 2)}</span>
+        <span class="${q.change_pct >= 0 ? 'pos' : 'neg'}">${fmt.pct(q.change_pct/100)}</span>
+      </div>`).join("")}</div>
+      ${all.length > 6 ? `<button class="more-btn" onclick="this.previousElementSibling.classList.toggle('open');this.textContent=this.previousElementSibling.classList.contains('open')?'접기 ↑':'전체 지표 ${all.length}개 ↓'">전체 지표 ${all.length}개 ↓</button>` : ""}`
+      : `<div class="card error">시세를 불러오지 못했습니다.</div>`;
   }).catch(e => {
     $("#commodGroups").innerHTML = `<div class="card error">${e.message}</div>`;
   });
 
   api("/api/undervalued?n=5").then(list => {
+    $("#under5").className = "";
     if (!list.length) { $("#under5").innerHTML = `<div class="muted">조건을 만족하는 종목 없음</div>`; return; }
-    const priceTs = maxTimestamp(list.map(r => r.price_as_of));
-    $("#under5").innerHTML = renderScreenTable(list) + asOfLine("현재가", priceTs, "재무 DART 2025-12 결산 · 9모델 가중평균");
-    bindRowClicks($("#under5"));
+    $("#under5").innerHTML = `<div class="rank-list">${list.map((r, i) => {
+      const v = r.valuation;
+      return `<a class="rank-row" href="#/search?q=${encodeURIComponent(v.ticker)}">
+        <span class="rank">${i + 1}</span>
+        <span class="who"><span class="name">${escapeHtml(v.name)}</span>
+          <span class="muted">${fmt.krw(v.current_price)} → ${fmt.krw(v.fair_price)}</span></span>
+        <span class="up ${v.upside >= 0 ? 'pos' : 'neg'}">${fmt.pct(v.upside)}</span>
+      </a>`;
+    }).join("")}</div>`;
   }).catch(e => $("#under5").innerHTML = `<div class="error">${e.message}</div>`);
 
-  // 시장 종합 뉴스 (12개 토픽). keepalive 워크플로우가 주기적으로 갱신하므로
-  // 첫 사용자가 force refresh 트리거하지 않음 (콜드 시 외부 API 폭주 방지).
+  // 시장 뉴스: 토픽별 목록을 합쳐 최신 3건만 보여준다 (전체는 뉴스 탭).
   api("/api/news/market?n=4").then(data => {
-    const html = Object.entries(data).map(([topic, items]) => `
-      <div class="card">
-        <h3>${escapeHtml(topic)} <span class="muted" style="font-weight:400">(${items.length})</span></h3>
-        ${items.length ? renderNewsList(items) : `<div class="muted">데이터 없음</div>`}
-      </div>
-    `).join("");
-    $("#marketNews").innerHTML = html || `<div class="card error">시장 뉴스 로드 실패</div>`;
+    const items = Object.values(data).flat()
+      .sort((a, b) => (new Date(b.published).getTime() || 0) - (new Date(a.published).getTime() || 0))
+      .slice(0, 3);
+    $("#marketNews").className = "";
+    $("#marketNews").innerHTML = items.length ? `<div class="card">${renderNewsList(items)}</div>`
+      : `<div class="card muted">뉴스 없음</div>`;
   }).catch(e => $("#marketNews").innerHTML = `<div class="card error">${e.message}</div>`);
 }
 
@@ -670,18 +596,15 @@ function renderNewsList(items) {
 // ---------- UNDERVALUED ----------
 async function renderUndervalued(root) {
   root.innerHTML = `
-    <h1 class="page-title">저평가 Top 10<span class="muted">／ 9-MODEL WEIGHTED FAIR PRICE</span></h1>
-    ${metaStrip('§02·SCREENER', 'DCF · RIM · MULTIPLES', 'GRAHAM · LYNCH', 'QUANT FILTER')}
-    <p class="page-sub">9개 모델 가중평균 적정주가 vs 현재가 디스카운트. 정량 필터(ROE ≥ 5% · 흑자 · 부채) 통과 + 상승여력(Upside) 높은 순 정렬.</p>
+    <h1 class="page-title">저평가 Top 10</h1>
     <div class="card">
       <div style="display:flex;gap:12px;align-items:center;margin-bottom:12px">
-        <span class="muted">KOSPI · KOSDAQ 보통주 전종목 기준 · 4시간마다 자동 갱신 (미리 계산된 결과를 즉시 표시).</span>
         <button onclick="reloadUnder()" style="margin-left:auto;padding:6px 12px;background:var(--bg-elev-2);color:var(--text);border:1px solid var(--line);border-radius:6px;cursor:pointer">새로고침</button>
       </div>
       <div id="undertable" class="loading">불러오는 중…</div>
     </div>
-    <div class="card">
-      <h3>스크리닝 기준</h3>
+    <details class="card fold">
+      <summary>스크리닝 기준</summary>
       <ul class="thesis">
         <li>적정주가 대비 상승여력 (Upside) > 0</li>
         <li>ROE ≥ 5% (자본효율성 확보)</li>
@@ -689,7 +612,7 @@ async function renderUndervalued(root) {
         <li>순부채/EBITDA ≤ 4 (재무 건전성)</li>
         <li>정렬 = 상승여력(Upside) 높은 순 (점수 컬럼은 참고용)</li>
       </ul>
-    </div>
+    </details>
   `;
   loadUnder();
 }
@@ -743,11 +666,9 @@ function bindRowClicks(container) {
 async function renderSearch(root, params) {
   const q = params.q || "";
   root.innerHTML = `
-    <h1 class="page-title">기업 가치 평가<span class="muted">／ EQUITY VALUATION</span></h1>
-    ${metaStrip('§03·VALUATION', 'KOSPI · KOSDAQ · US · ETF', 'AUTO-COMPLETE', '9 MODELS')}
-    <p class="page-sub">국내/해외 주식 + ETF. 자동완성 검색 → 9개 모델 분포 + 가중평균 적정주가. 비샘플 종목은 Naver/Yahoo 실시간 데이터로 평가.</p>
+    <h1 class="page-title">다중모델 평가</h1>
     <form id="searchForm" class="page-search">
-      <input id="qInp" type="text" value="${escapeHtml(q)}" placeholder="🔍 삼성전자, AAPL, QQQ, 005930 …" autocomplete="off">
+      <input id="qInp" type="text" value="${escapeHtml(q)}" placeholder="기업명 또는 종목코드" autocomplete="off">
       <button type="submit">평가</button>
     </form>
     <div id="searchResult"></div>
@@ -785,79 +706,65 @@ async function loadSearch(q) {
 }
 
 function renderValuationDetail(data) {
+  // 시안(간결화): 종목 → 현재가·적정가·상승여력 → 모델별 막대 → 핵심 재무 6개(나머지 접기) → 종합 분석.
   const f = data.financials;
   const v = data.valuation;
   const q = data.quote || null;
-  const ratingCls = v.rating === "STRONG_BUY" ? "strong-buy" : v.rating === "BUY" ? "buy" : v.rating === "HOLD" ? "hold" : "sell";
-
-  const liveBadge = data.live ? `<span class="tag" style="background:rgba(124,92,255,0.2);color:var(--accent-2);margin-left:8px">LIVE</span>` : "";
-  const assetBadge = f.asset === "etf" ? `<span class="tag" style="background:rgba(245,166,35,0.2);color:var(--warn);margin-left:8px">ETF</span>` : "";
-  const xchg = f.exchange ? `<span class="muted" style="margin-left:8px">${escapeHtml(f.exchange)}</span>` : "";
-
-  let priceSubtext = "";
-  if (q && q.traded_at) {
-    const ts = new Date(q.traded_at);
-    const timeStr = isNaN(ts) ? q.traded_at : ts.toLocaleString("ko-KR", { hour: "2-digit", minute: "2-digit", month: "numeric", day: "numeric" });
-    const chgCls = q.change_pct >= 0 ? "pos" : "neg";
-    const status = q.market_status === "OPEN" ? `<span class="pos">● 장중</span>` : (q.market_status === "CLOSE" ? "장마감" : (q.market_status || ""));
-    priceSubtext = `<span class="${chgCls}">${q.change_pct >= 0 ? "+" : ""}${(q.change_pct||0).toFixed(2)}%</span> · ${timeStr} · ${status} · <span class="muted">${q.source || ""}</span>`;
-  } else if (q === null || (q && !q.traded_at)) {
-    priceSubtext = `<span class="muted">정적 샘플가 (실시간 fetch 실패)</span>`;
-  }
-
-  const allEntries = Object.entries(v.by_model || {}).map(([k, val]) => ({
-    name: k, value: val, weight: (v.weights && v.weights[k]) || 0,
-  }));
-  const modelEntries = allEntries.filter(m => m.value > 0).sort((a, b) => b.weight - a.weight);
-  const skippedCount = allEntries.length - modelEntries.length;
-  const maxModelVal = Math.max(...modelEntries.map(m => m.value), 1);
-
   const priceFmt = f.exchange && !f.exchange.startsWith("KOS") ? (n) => "$" + fmt.num(n, 2) : fmt.krw;
+  const chg = q && q.change_pct != null
+    ? `<span class="${q.change_pct >= 0 ? 'pos' : 'neg'}">${q.change_pct >= 0 ? "+" : ""}${(q.change_pct || 0).toFixed(2)}%</span>` : "";
+
+  const modelEntries = Object.entries(v.by_model || {})
+    .map(([k, val]) => ({ name: k, value: val, weight: (v.weights && v.weights[k]) || 0 }))
+    .filter(m => m.value > 0).sort((a, b) => b.weight - a.weight);
+  const maxModelVal = Math.max(...modelEntries.map(m => m.value), 1);
+  const pctOr = (x, d = 1) => x ? fmt.pct(x, d) : "-";
 
   return `
-    <div class="grid-4">
-      <div class="kpi"><div class="label">종목</div><div class="value">${escapeHtml(f.name)} ${liveBadge}${assetBadge}</div><div class="sub">${f.ticker}${xchg} · ${escapeHtml(f.sector)}</div></div>
-      <div class="kpi"><div class="label">현재가</div><div class="value">${priceFmt(f.current_price)}</div><div class="sub">${priceSubtext}</div></div>
-      <div class="kpi"><div class="label">적정주가</div><div class="value">${priceFmt(v.fair_price)}</div><div class="sub">9개 모델 가중평균</div></div>
-      <div class="kpi"><div class="label">상승여력</div><div class="value ${v.upside>=0?'pos':'neg'}">${fmt.pct(v.upside)}</div><div class="sub"><span class="tag ${ratingCls}">${v.rating}</span></div></div>
-    </div>
+    <div class="stock-head"><h2>${escapeHtml(f.name)}</h2><span class="muted">${escapeHtml(f.ticker)} · ${escapeHtml(f.sector || "")}</span></div>
 
-    <div class="grid-2">
-      <div class="card">
-        <h3>모델별 적정주가 (weight 순)</h3>
-        ${modelEntries.length ? modelEntries.map(m => `
-          <div class="bar-h">
-            <div class="name">${modelLabel(m.name)}</div>
-            <div class="bar"><div class="fill" style="width:${(m.value / maxModelVal * 100).toFixed(1)}%"></div></div>
-            <div class="val">${priceFmt(m.value)}</div>
-            <div class="muted" style="width:50px;text-align:right">${(m.weight*100).toFixed(0)}%</div>
-          </div>
-        `).join("") : `<div class="muted">데이터 부족 — 산출 가능한 모델 없음</div>`}
-        ${skippedCount > 0 ? `<div class="muted" style="margin-top:8px;font-size:11px">⚠ ${skippedCount}개 모델은 입력 데이터 부족으로 제외됨 (해외 종목 일부, 비샘플 종목)</div>` : ""}
-        ${(v.notes || []).length ? `<div class="muted" style="margin-top:8px">${v.notes.join(" / ")}</div>` : ""}
-      </div>
-
-      <div class="card">
-        <h3>핵심 재무 <span class="muted" style="font-size:11px;font-weight:400">("-" = 데이터 없음)</span></h3>
-        ${f.basis ? `<div class="muted" style="font-size:12px;margin-bottom:6px">기준: ${f.basis}</div>` : ""}
-        <table>
-          <tr class="no-hover"><td>EPS</td><td>${priceFmt(f.eps)}</td></tr>
-          <tr class="no-hover"><td>BPS</td><td>${priceFmt(f.bps)}</td></tr>
-          <tr class="no-hover"><td>ROE</td><td>${f.roe ? fmt.pct(f.roe, 2) : '-'}</td></tr>
-          <tr class="no-hover"><td>EPS 성장률 추정</td><td>${f.growth_rate ? fmt.pct(f.growth_rate, 2) : '-'}</td></tr>
-          <tr class="no-hover"><td>PER (현재)</td><td>${fmt.num(f.per_now)} <span class="muted">섹터 ${f.sector_per || '-'}</span></td></tr>
-          <tr class="no-hover"><td>PBR (현재)</td><td>${fmt.num(f.pbr_now)} <span class="muted">섹터 ${f.sector_pbr || '-'}</span></td></tr>
-          <tr class="no-hover"><td>EBITDA</td><td>${fmt.bigKrw(f.ebitda)}</td></tr>
-          <tr class="no-hover"><td>FCF</td><td>${fmt.bigKrw(f.fcf)}</td></tr>
-          <tr class="no-hover"><td>순부채</td><td>${f.net_debt ? fmt.bigKrw(f.net_debt) : '-'}</td></tr>
-          <tr class="no-hover"><td>발행주식수</td><td>${f.shares_outstanding ? fmt.num(f.shares_outstanding, 0) + '주' : '-'}</td></tr>
-        </table>
+    <div class="card sum-card">
+      <div class="sum-grid">
+        <div><span class="muted">현재가</span><span>${priceFmt(f.current_price)}</span>${chg}</div>
+        <div><span class="muted">적정가</span><span>${priceFmt(v.fair_price)}</span><span class="muted">9개 모델</span></div>
+        <div><span class="muted">상승여력</span><span class="${v.upside >= 0 ? 'pos' : 'neg'}">${fmt.pct(v.upside)}</span><span class="rating-chip">${v.rating}</span></div>
       </div>
     </div>
 
     <div class="card">
-      <a href="#/recommend?q=${encodeURIComponent(f.ticker)}" style="display:inline-block;padding:10px 20px;background:var(--accent-2);color:#fff;border-radius:6px;font-weight:600">투자 추천 보기 →</a>
+      <div class="section-head"><h3>모델별 적정가</h3><span class="muted" style="font-size:12px">가중치</span></div>
+      ${modelEntries.length ? modelEntries.map(m => `
+        <div class="model-row">
+          <span class="name">${modelLabel(m.name)}</span>
+          <div class="bar"><div class="fill" style="width:${(m.value / maxModelVal * 100).toFixed(1)}%"></div></div>
+          <span class="val">${priceFmt(m.value)}</span>
+          <span class="w muted">${(m.weight * 100).toFixed(0)}%</span>
+        </div>`).join("") : `<div class="muted">산출 가능한 모델 없음</div>`}
+      ${(v.notes || []).length ? `<div class="muted" style="margin-top:10px;font-size:12px">${v.notes.map(escapeHtml).join(" / ")}</div>` : ""}
     </div>
+
+    <div class="card">
+      <h3>핵심 재무</h3>
+      <div class="fin-grid">
+        <div><span class="muted">PER</span><span>${fmt.num(f.per_now)}</span></div>
+        <div><span class="muted">PBR</span><span>${fmt.num(f.pbr_now)}</span></div>
+        <div><span class="muted">ROE</span><span>${pctOr(f.roe)}</span></div>
+        <div><span class="muted">EPS</span><span>${priceFmt(f.eps)}</span></div>
+        <div><span class="muted">BPS</span><span>${priceFmt(f.bps)}</span></div>
+        <div><span class="muted">FCF</span><span>${fmt.bigKrw(f.fcf)}</span></div>
+      </div>
+      <details class="fold" style="margin-top:12px">
+        <summary>재무 전체</summary>
+        <div class="kv-row"><span>섹터 PER / PBR</span><span>${f.sector_per || '-'} / ${f.sector_pbr || '-'}</span></div>
+        <div class="kv-row"><span>EPS 성장률 추정</span><span>${pctOr(f.growth_rate)}</span></div>
+        <div class="kv-row"><span>EBITDA</span><span>${fmt.bigKrw(f.ebitda)}</span></div>
+        <div class="kv-row"><span>순부채</span><span>${f.net_debt ? fmt.bigKrw(f.net_debt) : '-'}</span></div>
+        <div class="kv-row"><span>발행주식수</span><span>${f.shares_outstanding ? fmt.num(f.shares_outstanding, 0) + '주' : '-'}</span></div>
+        ${f.basis ? `<div class="kv-row"><span>재무 기준</span><span>${escapeHtml(f.basis)}</span></div>` : ""}
+      </details>
+    </div>
+
+    <a class="cta" href="#/analysis?q=${encodeURIComponent(f.ticker)}">종합 분석 보기 →</a>
   `;
 }
 
@@ -874,12 +781,10 @@ function modelLabel(k) {
 async function renderRecommend(root, params) {
   const q = params.q || "";
   root.innerHTML = `
-    <h1 class="page-title">투자 분석<span class="muted">／ INVESTMENT THESIS</span></h1>
-    ${metaStrip('§04·ANALYSIS', 'SHORT-TERM · BUY/SELL/STOP', 'LONG-TERM · THESIS', 'NEWS SENTIMENT')}
-    <p class="page-sub">가치평가 + 뉴스 감성 + 변동성 결합. 단기는 매수·매도·손절가, 장기는 정량 근거 + 리스크.</p>
+    <h1 class="page-title">투자 분석</h1>
     <div class="card">
       <form id="recForm" style="display:flex;gap:8px;position:relative">
-        <input id="rqInp" type="text" value="${escapeHtml(q)}" placeholder="종목명, 코드, ETF 심볼 …" autocomplete="off"
+        <input id="rqInp" type="text" value="${escapeHtml(q)}" placeholder="기업명 또는 종목코드" autocomplete="off"
           style="flex:1;padding:10px 12px;background:var(--bg-elev-2);border:1px solid var(--line);color:var(--text);border-radius:6px">
         <button type="submit" style="padding:10px 20px;background:var(--accent);color:#00322e;border:none;border-radius:6px;cursor:pointer;font-weight:600">분석</button>
       </form>
@@ -929,7 +834,7 @@ function renderRecommendation(d) {
 
     <div class="grid-2">
       <div class="card">
-        <h3>📈 단기 매매 가격대</h3>
+        <h3>단기 매매 가격대</h3>
         <table>
           <tr class="no-hover"><td>현재가</td><td><strong>${priceFmt(f.current_price)}</strong></td></tr>
           <tr class="no-hover"><td>적정 매수 (Buy Zone)</td><td class="pos"><strong>≤ ${priceFmt(r.short_term_buy_zone)}</strong></td></tr>
@@ -942,9 +847,9 @@ function renderRecommendation(d) {
       </div>
 
       <div class="card">
-        <h3>🎯 장기 투자 사유</h3>
+        <h3>장기 투자 사유</h3>
         <ul class="thesis">${r.long_term_thesis.map(t => `<li>${escapeHtml(t)}</li>`).join("")}</ul>
-        ${r.risks.length ? `<h3 style="margin-top:14px">⚠ 리스크</h3><ul class="risk-list">${r.risks.map(rk => `<li>${escapeHtml(rk)}</li>`).join("")}</ul>` : ""}
+        ${r.risks.length ? `<h3 style="margin-top:14px">리스크</h3><ul class="risk-list">${r.risks.map(rk => `<li>${escapeHtml(rk)}</li>`).join("")}</ul>` : ""}
       </div>
     </div>
 
@@ -978,17 +883,12 @@ function syRating(upside) {
 async function renderSyAnalysis(root, params) {
   const q = params.q || "";
   root.innerHTML = `
-    <h1 class="page-title">기업가치분석 (SY)<span class="muted">／ AUTO-DCF + ASSET + MARKET</span></h1>
-    ${metaStrip('§00·SY-ANALYSIS', 'CAPM · WACC · DCF', 'OPENDART · NAVER · YAHOO', '7-TIER RATING')}
-    <p class="page-sub">기업명 / 종목코드 입력 → OpenDart(재무) + 네이버 금융 + Yahoo Finance에서 자동 데이터 수집 → CAPM 자기자본비용 + WACC + DCF + 자산·상대가치 → 오늘 기준 투자 등급 산출.</p>
+    <h1 class="page-title">기업가치 평가</h1>
 
     <form id="syaForm" class="page-search">
-      <input id="syaInp" type="text" value="${escapeHtml(q)}" placeholder="🔍 기업명 또는 종목코드 — 예: 삼성전자, 엠로, 005930" autocomplete="off">
+      <input id="syaInp" type="text" value="${escapeHtml(q)}" placeholder="기업명 또는 종목코드" autocomplete="off">
       <button type="submit">평가</button>
     </form>
-    <div class="muted" style="margin:-8px 0 16px;font-size:12px">
-      사용자 입력 → 재무·주가·베타 자동 수집 → CAPM/WACC/DCF/자산/상대가치 자동 계산 → 오늘 기준 투자 판단 출력
-    </div>
 
     <div id="syaResult"></div>
   `;
@@ -1005,10 +905,7 @@ async function renderSyAnalysis(root, params) {
 async function loadSyAnalysis(q) {
   const out = $("#syaResult");
   out.innerHTML = `
-    <div class="card loading">
-      📥 데이터 수집 중…<br>
-      <span class="muted" style="font-size:12px">OpenDart 재무제표 · 네이버/Yahoo 주가·베타 · 거시지표 (Rf · MRP · 세율)</span>
-    </div>`;
+    <div class="card loading">불러오는 중…</div>`;
   try {
     const d = await api(`/api/sy/evaluate?q=${encodeURIComponent(q)}`, { timeout: 15000 });
     if (d.error) {
@@ -1031,200 +928,104 @@ async function loadSyAnalysis(q) {
 }
 
 function renderSyAnalysisContent(d) {
-  const inp = d.inputs || {};
+  // 시안(간결화): 요약 카드만 먼저, 산출 근거는 펼침.
   const upside = d.upside_per_share || 0;
   const tier = syRating(upside);
-  const ratingCls = tier.code === "STRONG_BUY" ? "strong-buy"
-                  : tier.code === "BUY" || tier.code === "ACCUMULATE" ? "buy"
-                  : tier.code === "HOLD" ? "hold"
-                  : "sell";
-
-  const dcfRows = (d.dcf_rows || []);   // 서버가 내려주면 표시, 없으면 생략
-  const peers = inp.peers || [];
-
-  // CAPM 분해 (서버에서 안 줄 경우 추정치 사용)
-  const rf = (inp.risk_free_rate ?? 0.025);
-  const mr = (inp.market_return ?? 0.0725);
-  const mrp = mr - rf;
-  const beta = inp.beta ?? (peers.length ? (peers.reduce((a,p)=>a+(p.beta_52w||1),0)/peers.length) : 1.0);
-  const re = (inp.cost_of_equity ?? (rf + beta * mrp));
-  const rd = (inp.cost_of_debt ?? 0);
-
   return `
-    <div class="grid-4">
-      <div class="kpi">
-        <div class="label">종목</div>
-        <div class="value">${escapeHtml(d.name)}</div>
-        <div class="sub">${d.ticker} · ${escapeHtml(d.sector || "")}</div>
-      </div>
-      <div class="kpi">
-        <div class="label">현재 주가</div>
-        <div class="value">${fmt.krw(d.current_price)}</div>
-        <div class="sub">시총 ${bigKrwAuto(d.market_cap)}</div>
-      </div>
-      <div class="kpi">
-        <div class="label">⭐ 목표가 (적정주가)</div>
-        <div class="value" style="color:var(--accent)">${fmt.krw(d.fair_price_mid)}</div>
-        <div class="sub">${fmt.krw(d.fair_price_min)} ~ ${fmt.krw(d.fair_price_max)}</div>
-      </div>
-      <div class="kpi">
-        <div class="label">상승률</div>
-        <div class="value ${upside>=0?'pos':'neg'}">${fmt.pct(upside)}</div>
-        <div class="sub"><span class="tag ${ratingCls}">${tier.emoji} ${tier.code}</span></div>
-      </div>
-    </div>
-
-    <div class="card" style="background:rgba(79,209,197,0.06);border-color:rgba(79,209,197,0.3)">
-      <h3>🎯 투자 등급 — ${tier.emoji} <strong>${tier.code}</strong> <span class="muted">(${tier.label})</span></h3>
-      <table>
-        <tr class="no-hover"><td>현재 주가</td><td><strong>${fmt.krw(d.current_price)}</strong></td></tr>
-        <tr class="no-hover"><td>⭐ 목표가 (mid)</td><td><strong style="color:var(--accent)">${fmt.krw(d.fair_price_mid)}</strong></td></tr>
-        <tr class="no-hover"><td>상승률</td><td class="${upside>=0?'pos':'neg'}"><strong>${fmt.pct(upside)}</strong></td></tr>
-        <tr class="no-hover"><td>평가 기준일</td><td>${new Date().toLocaleString("ko-KR", {hour12:false})}</td></tr>
-      </table>
-      <div class="muted" style="margin-top:8px;font-size:12px">
-        7-tier 등급 기준: STRONG_BUY ≥+30% · BUY ≥+15% · ACCUMULATE ≥+5% · HOLD ±5% · REDUCE ≥-15% · SELL ≥-30% · STRONG_SELL &lt;-30%
-      </div>
-    </div>
-
-    <div class="grid-2">
-      <div class="card">
-        <h3>✅ 평가 지표 (CAPM · WACC)</h3>
-        <table>
-          <tr class="no-hover"><td>Rf (무위험수익률)</td><td>${(rf*100).toFixed(2)}%</td></tr>
-          <tr class="no-hover"><td>MRP (시장위험프리미엄)</td><td>${(mrp*100).toFixed(2)}%</td></tr>
-          <tr class="no-hover"><td>β (베타)</td><td>${beta.toFixed(2)}</td></tr>
-          <tr class="no-hover"><td><strong>Re (자기자본비용)</strong></td><td><strong>${(re*100).toFixed(2)}%</strong></td></tr>
-          <tr class="no-hover"><td>Rd (타인자본비용, 세후)</td><td>${rd>0?(rd*100).toFixed(2)+"%":"—"}</td></tr>
-          <tr class="no-hover" style="background:var(--bg-elev-2);border-top:2px solid var(--accent)">
-            <td><strong>WACC</strong></td>
-            <td><strong style="color:var(--accent)">${(inp.wacc*100).toFixed(2)}%</strong></td>
-          </tr>
-          <tr class="no-hover"><td>기초 FCFF</td><td>${bigKrwAuto(inp.fcf)}</td></tr>
-          <tr class="no-hover"><td>예측기간</td><td>${inp.forecast_years || 10}년 + 영구가치</td></tr>
-          <tr class="no-hover"><td>단기/장기/영구 성장률</td><td>${(inp.growth_rate_short*100).toFixed(1)}% / ${(inp.growth_rate_long*100).toFixed(1)}% / ${(inp.terminal_growth*100).toFixed(1)}%</td></tr>
-        </table>
-      </div>
-
-      <div class="card">
-        <h3>💰 3접근법 기업가치</h3>
-        <table>
-          <thead><tr><th>접근법</th><th>중간값 <span class="muted" style="font-weight:400">／ 주당</span></th><th>vs 시총</th></tr></thead>
-          <tbody>
-            <tr class="no-hover">
-              <td><strong>수익가치 (DCF)</strong><div class="muted">FCFF 10y + 영구가치</div></td>
-              <td><strong>${bigKrwAuto(d.income_mid)}</strong><div class="muted" style="font-size:11px">주당 ${perShareKrw(d.income_mid, d.shares_outstanding)}</div></td>
-              <td class="${d.income_mid > d.market_cap ? 'pos' : 'neg'}">${d.market_cap ? fmt.pct((d.income_mid - d.market_cap)/d.market_cap) : '-'}</td>
-            </tr>
-            <tr class="no-hover">
-              <td><strong>자산가치</strong><div class="muted">순자산 · 청산가치 · 조정NAV</div></td>
-              <td><strong>${bigKrwAuto(d.asset_book)}</strong><div class="muted" style="font-size:11px">주당 ${perShareKrw(d.asset_book, d.shares_outstanding)}</div></td>
-              <td class="${d.asset_book > d.market_cap ? 'pos' : 'neg'}">${d.market_cap ? fmt.pct((d.asset_book - d.market_cap)/d.market_cap) : '-'}</td>
-            </tr>
-            <tr class="no-hover">
-              <td><strong>상대가치</strong><div class="muted">PER · PBR · PSR · EV/EBITDA</div></td>
-              <td><strong>${bigKrwAuto(d.market_mid)}</strong><div class="muted" style="font-size:11px">주당 ${perShareKrw(d.market_mid, d.shares_outstanding)}</div></td>
-              <td class="${d.market_mid > d.market_cap ? 'pos' : 'neg'}">${d.market_cap ? fmt.pct((d.market_mid - d.market_cap)/d.market_cap) : '-'}</td>
-            </tr>
-            <tr class="no-hover" style="background:var(--bg-elev-2);border-top:2px solid var(--accent)">
-              <td><strong>★ 종합 기업가치</strong></td>
-              <td><strong style="color:var(--accent)">${bigKrwAuto(d.enterprise_mid)}</strong><div class="muted" style="font-size:11px">주당 ${perShareKrw(d.enterprise_mid, d.shares_outstanding)}</div></td>
-              <td class="${d.upside_mid>=0?'pos':'neg'}"><strong>${fmt.pct(d.upside_mid)}</strong></td>
-            </tr>
-          </tbody>
-        </table>
-        <div style="margin-top:12px">
-          <button class="accordion-toggle" data-target="#syDetailExpand">▼ 상세 모델별 산출 내역 + 피어 비교군 보기</button>
-        </div>
-      </div>
-    </div>
-
+    ${renderSySummary(d, tier, upside)}
     <div id="syDetailExpand" class="accordion-body" style="display:none">
       ${renderSyDetailSections(d)}
-    </div>
-
-    <div class="card">
-      <h3>📥 자동 수집 데이터 (OpenDart + 네이버 + Yahoo)</h3>
-      <div class="grid-2">
-        <div>
-          <h4 style="margin-bottom:6px">손익 (연간)</h4>
-          <table>
-            <tr class="no-hover"><td>매출액</td><td>${bigKrwAuto(inp.revenue)}</td></tr>
-            <tr class="no-hover"><td>영업이익</td><td>${bigKrwAuto(inp.operating_income)}</td></tr>
-            <tr class="no-hover"><td>당기순이익</td><td>${bigKrwAuto(inp.net_income)}</td></tr>
-            <tr class="no-hover"><td>EBITDA</td><td>${bigKrwAuto(inp.ebitda)}</td></tr>
-            <tr class="no-hover"><td>FCFF</td><td>${bigKrwAuto(inp.fcf)}</td></tr>
-          </table>
-        </div>
-        <div>
-          <h4 style="margin-bottom:6px">재무상태 · 시장</h4>
-          <table>
-            <tr class="no-hover"><td>자산총계</td><td>${bigKrwAuto(inp.total_assets)}</td></tr>
-            <tr class="no-hover"><td>부채총계</td><td>${bigKrwAuto(inp.total_liabilities)}</td></tr>
-            <tr class="no-hover"><td>자본총계 (순자산)</td><td>${bigKrwAuto(inp.total_equity)}</td></tr>
-            <tr class="no-hover"><td>순부채</td><td>${bigKrwAuto(inp.net_debt)}</td></tr>
-            <tr class="no-hover"><td>발행주식수</td><td>${fmt.num(d.shares_outstanding, 0)} 주</td></tr>
-          </table>
-        </div>
-      </div>
     </div>
   `;
 }
 
-// ---------- SY ANALYSIS — 상세 펼침 영역 (02 단일 탭 accordion) ----------
-// renderSyAnalysisContent 의 "▼ 상세 모델별 산출 내역" 버튼을 누르면 펼쳐지는 영역.
-// 모델별 산출 + 피어 비교군 — renderSyDetailContent 에서 가져옴 (KPI/요약은 위에 이미 있어 생략).
+function renderSySummary(d, tier, upside, withToggle = true) {
+  return `
+    <div class="card sum-card">
+      <div class="sum-head">
+        <span class="sum-name">${escapeHtml(d.name)} <span class="muted">${escapeHtml(d.ticker || "")}</span></span>
+        <span class="rating-chip">${tier.code}</span>
+      </div>
+      <div class="sum-grid">
+        <div><span class="muted">현재가</span><span>${fmt.krw(d.current_price)}</span></div>
+        <div><span class="muted">적정가</span><span>${fmt.krw(d.fair_price_mid)}</span></div>
+        <div><span class="muted">상승여력</span><span class="${upside >= 0 ? 'pos' : 'neg'}">${fmt.pct(upside)}</span></div>
+      </div>
+      ${withToggle ? `<button class="accordion-toggle link-toggle" data-target="#syDetailExpand">▼ 산출 근거</button>` : ""}
+    </div>`;
+}
+
+// ---------- SY 산출 근거 (02 단일 탭 펼침 · SY 상세 페이지 공용) ----------
 function renderSyDetailSections(d) {
   const inp = d.inputs || {};
   const peers = inp.peers || [];
-  return `
-    <div class="grid-2">
-      <div class="card">
-        <h3>모델별 산출 내역</h3>
-        <table>
-          <thead><tr><th>접근법</th><th>방법</th><th class="text-right">기업가치</th></tr></thead>
-          <tbody>
-          ${(d.detail_rows || []).map(r => `
-            <tr class="no-hover">
-              <td class="muted">${escapeHtml(r.approach)}</td>
-              <td>${escapeHtml(r.method)}</td>
-              <td><strong>${bigKrwAuto(r.value)}</strong></td>
-            </tr>`).join("")}
-          </tbody>
-        </table>
-        ${(d.notes || []).length ? `<div class="muted" style="margin-top:8px">${d.notes.join(" / ")}</div>` : ""}
-      </div>
+  const mcap = d.market_cap || 0;
+  const rows = [
+    ["수익가치", d.income_min, d.income_mid, d.income_max],
+    ["자산가치", d.asset_liquidation, d.asset_book, d.asset_book],
+    ["상대가치", d.market_min, d.market_mid, d.market_max],
+  ];
+  const top = Math.max(mcap, ...rows.map(r => r[3] || 0)) * 1.05 || 1;
+  const pos = v => Math.max(0, Math.min(100, ((v || 0) / top) * 100));
+  const vs = v => mcap && v ? fmt.pct((v - mcap) / mcap) : "-";
+  const pct = v => v == null ? "-" : (v * 100).toFixed(1) + "%";
 
-      <div class="card">
-        <h3>피어 비교군 (상대가치 산출 기준)</h3>
-        <table>
-          <thead><tr><th>피어</th><th>섹터</th><th>PER</th><th>PBR</th></tr></thead>
-          <tbody>
-          ${peers.length ? peers.map(p => `
-            <tr class="no-hover">
-              <td>${escapeHtml(p.name || '')}</td>
-              <td class="muted">${escapeHtml(p.sector || '-')}</td>
-              <td>${p.per ?? '-'}</td>
-              <td>${p.pbr ?? '-'}</td>
-            </tr>
-          `).join("") : `<tr class="no-hover"><td colspan="4" class="muted">개별 피어 정보 없음 — 섹터 평균 멀티플 사용</td></tr>`}
-            <tr class="no-hover" style="background:var(--bg-elev-2)">
-              <td><strong>피어 평균 (사용값)</strong></td>
-              <td class="muted">—</td>
-              <td><strong>${inp.peer_per_avg?.toFixed(2) || '-'}</strong></td>
-              <td><strong>${inp.peer_pbr_avg?.toFixed(2) || '-'}</strong></td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
+  return `
+    <div class="card">
+      <div class="calc-row"><span class="muted">종합 기업가치</span><span>${bigKrwAuto(d.enterprise_mid)}</span></div>
+      <div class="calc-row"><span class="muted">÷ 발행주식수</span><span>${fmt.num(d.shares_outstanding, 0)}주</span></div>
+      <div class="calc-row calc-total"><span>주당 적정가</span><span>${fmt.krw(d.fair_price_mid)}</span></div>
     </div>
 
-    <div class="card" style="background:var(--bg-elev-2);font-size:12px">
-      <h3 style="font-size:13px;margin-bottom:8px">투자 등급 기준</h3>
-      <p class="muted" style="margin:0">
-        STRONG_BUY ≥ +30% · BUY +15~30% · ACCUMULATE +5~15% · HOLD ±5% ·
-        REDUCE -15~-5% · SELL -30~-15% · STRONG_SELL ≤ -30%
-      </p>
+    <div class="card">
+      <h3>3가지 접근법</h3>
+      ${rows.map(([label, lo, mid, hi]) => `
+        <div class="range-row">
+          <div class="range-head"><span>${label}</span>
+            <span>${bigKrwAuto(mid)} <span class="${mid > mcap ? 'pos' : 'neg'}">${vs(mid)}</span></span></div>
+          ${hi > 0 ? `<div class="range-track"><div class="range-bar" style="left:${pos(lo)}%;width:${Math.max(pos(hi) - pos(lo), 0.6)}%"></div><div class="range-mid" style="left:${pos(mid)}%"></div></div>
+          <div class="range-ends muted"><span>min ${bigKrwAuto(lo)}</span><span>max ${bigKrwAuto(hi)}</span></div>` : `<div class="muted">산출 불가</div>`}
+        </div>`).join("")}
+      <div class="muted" style="font-size:12px">오른쪽 % = 시가총액 대비</div>
+    </div>
+
+    <div class="card">
+      <h3>방법별 산출</h3>
+      ${(d.detail_rows || []).map(r => `
+        <div class="kv-row"><span><span class="muted kv-group">${escapeHtml(r.approach)}</span>${escapeHtml(r.method)}</span><span>${bigKrwAuto(r.value)}</span></div>`).join("") || `<div class="muted">없음</div>`}
+    </div>
+
+    <div class="card">
+      <div class="peer-row peer-head"><h3>피어 비교</h3><span>PER</span><span>PBR</span></div>
+      ${peers.map(p => `<div class="peer-row"><span>${escapeHtml(p.name || '')}</span><span>${p.per ?? '-'}</span><span>${p.pbr ?? '-'}</span></div>`).join("")
+        || `<div class="muted">개별 피어 없음 — 섹터 평균 사용</div>`}
+      <div class="peer-row peer-avg"><span>피어 평균 (사용값)</span><span>${inp.peer_per_avg?.toFixed(2) || '-'}</span><span>${inp.peer_pbr_avg?.toFixed(2) || '-'}</span></div>
+    </div>
+
+    <details class="card fold">
+      <summary>할인율 · 성장률 가정</summary>
+      <div class="kv-row"><span>WACC</span><span>${pct(inp.wacc)}</span></div>
+      <div class="kv-row"><span>베타</span><span>${inp.beta != null ? inp.beta.toFixed(2) : '-'}</span></div>
+      <div class="kv-row"><span>단기 / 장기 / 영구 성장률</span><span>${pct(inp.growth_rate_short)} / ${pct(inp.growth_rate_long)} / ${pct(inp.terminal_growth)}</span></div>
+      <div class="kv-row"><span>예측기간</span><span>${inp.forecast_years || '-'}년</span></div>
+    </details>
+
+    <details class="card fold">
+      <summary>재무 입력값</summary>
+      <div class="kv-row"><span>매출액</span><span>${bigKrwAuto(inp.revenue)}</span></div>
+      <div class="kv-row"><span>영업이익</span><span>${bigKrwAuto(inp.operating_income)}</span></div>
+      <div class="kv-row"><span>당기순이익</span><span>${bigKrwAuto(inp.net_income)}</span></div>
+      <div class="kv-row"><span>EBITDA</span><span>${bigKrwAuto(inp.ebitda)}</span></div>
+      <div class="kv-row"><span>FCFF</span><span>${bigKrwAuto(inp.fcf)}</span></div>
+      <div class="kv-row"><span>자산총계</span><span>${bigKrwAuto(inp.total_assets)}</span></div>
+      <div class="kv-row"><span>부채총계</span><span>${bigKrwAuto(inp.total_liabilities)}</span></div>
+      <div class="kv-row"><span>순자산</span><span>${bigKrwAuto(inp.total_equity)}</span></div>
+      <div class="kv-row"><span>순부채</span><span>${bigKrwAuto(inp.net_debt)}</span></div>
+    </details>
+
+    <div class="grade-legend muted">
+      <span>등급 기준(상승여력)</span><span>STRONG BUY ≥30%</span><span>BUY 15~30%</span><span>ACCUMULATE 5~15%</span>
+      <span>HOLD ±5%</span><span>REDUCE −5~−15%</span><span>SELL −15~−30%</span><span>STRONG SELL &lt;−30%</span>
     </div>
   `;
 }
@@ -1262,29 +1063,19 @@ function perShareKrw(value, shares) {
 
 async function renderSyScreener(root) {
   root.innerHTML = `
-    <h1 class="page-title">SY 평가법 저평가<span class="muted">／ 3-APPROACH SCREENER</span></h1>
-    ${metaStrip('§05·SY-METHOD', 'INCOME · ASSET · MARKET', 'AUTO PEER GROUP', 'MIN / MID / MAX')}
-    <p class="page-sub">수익가치 + 자산가치 + 상대가치 3접근법으로 기업가치 범위(min/mid/max) 산출 후 시총 비교. 자동 피어 그룹(같은 섹터+매출 비슷)으로 멀티플 계산. <strong>KOSPI·KOSDAQ 보통주 전종목 기준 · 4시간마다 자동 갱신.</strong></p>
-    <div class="card" style="background:rgba(124,92,255,0.08);border-color:rgba(124,92,255,0.3)">
-      <h3>저평가 Top10 과 무엇이 다른가?</h3>
-      <table>
-        <tr class="no-hover"><td><strong>Top 10</strong></td><td>주당 적정주가 (9 모델 가중평균) vs 현재가</td></tr>
-        <tr class="no-hover"><td><strong>SY 평가법</strong></td><td>총 기업가치 범위 (3 접근법) vs 시가총액 — 자산가치 비중↑, 멀티플 비중↑</td></tr>
-      </table>
-    </div>
+    <h1 class="page-title">SY 저평가 Top 10</h1>
     <div class="card">
-      <div class="muted" style="margin-bottom:8px">상승여력 = (종합 기업가치 평균값 − 시총) / 시총. 종합값 = 계산 가능한 접근법만 평균(2개면 ÷2).</div>
       <div id="sytable" class="loading">불러오는 중…</div>
     </div>
-    <div class="card">
-      <h3>SY 평가법 산출 식</h3>
+    <details class="card fold">
+      <summary>산출 기준</summary>
       <ul class="thesis">
         <li><strong>수익가치</strong>: ① DCF (FCFF 10년 + 영구가치) ② EBITDA × 동종 EV/EBITDA ③ 영업이익 × 10배</li>
         <li><strong>자산가치</strong>: 자산총계 − 부채총계 (= 순자산), 청산가치 = 순자산 × 0.7</li>
         <li><strong>상대가치</strong>: ① PER × 순이익 ② PBR × 순자산 ③ PSR × 매출 ④ EV/EBITDA × EBITDA − 순부채</li>
         <li><strong>종합</strong>: 계산된 접근법만 평균(2개면 ÷2) → mid, 범위는 min / max → 시총 비교</li>
       </ul>
-    </div>
+    </details>
   `;
   try {
     const list = await api("/api/sy/undervalued?n=20");
@@ -1301,7 +1092,7 @@ function renderSyScreenTable(list) {
   return `<table>
     <thead><tr>
       <th>종목</th><th>섹터</th><th>현재가</th>
-      <th>⭐ SY 주당적정가</th><th>주당 상승여력</th>
+      <th>SY 주당적정가</th><th>주당 상승여력</th>
       <th>시총</th><th>종합 기업가치</th>
       <th>등급</th>
     </tr></thead>
@@ -1330,12 +1121,10 @@ function bindSyRowClicks(container) {
 async function renderSyDetail(root, params) {
   const q = params.q || "";
   root.innerHTML = `
-    <h1 class="page-title">SY 평가법 가치평가<span class="muted">／ DETAILED ANALYSIS</span></h1>
-    ${metaStrip('§06·SY-DETAIL', '3 APPROACHES', 'PEER GROUP', 'PER SHARE FAIR PRICE')}
-    <p class="page-sub">한 기업을 수익·자산·상대 3접근법으로 종합 평가. 종합 기업가치 ÷ 발행주식수 = <strong>SY 주당적정가</strong> (03 가치평가의 9모델 가중평균 적정가와는 다른 산식).</p>
+    <h1 class="page-title">SY 적정가</h1>
     <div class="card">
       <form id="syForm" style="display:flex;gap:8px;position:relative">
-        <input id="syInp" type="text" value="${escapeHtml(q)}" placeholder="삼성전자, 엠로, 005930 …" autocomplete="off"
+        <input id="syInp" type="text" value="${escapeHtml(q)}" placeholder="기업명 또는 종목코드" autocomplete="off"
           style="flex:1;padding:10px 12px;background:var(--bg-elev-2);border:1px solid var(--line);color:var(--text);border-radius:6px;font-size:14px">
         <button type="submit" style="padding:10px 20px;background:var(--accent);color:#00322e;border:none;border-radius:6px;cursor:pointer;font-weight:600">분석</button>
       </form>
@@ -1354,7 +1143,7 @@ async function renderSyDetail(root, params) {
 
 async function loadSyDetail(q) {
   const out = $("#syResult");
-  out.innerHTML = `<div class="loading">SY 평가법으로 분석 중…</div>`;
+  out.innerHTML = `<div class="loading">불러오는 중…</div>`;
   try {
     const d = await api(`/api/sy/evaluate?q=${encodeURIComponent(q)}`, { timeout: 15000 });
     if (d.error) {
@@ -1373,161 +1162,21 @@ async function loadSyDetail(q) {
 }
 
 function renderSyDetailContent(d) {
-  const ratingCls = d.rating === "STRONG_BUY" ? "strong-buy" : d.rating === "BUY" || d.rating === "ACCUMULATE" ? "buy" : d.rating === "HOLD" ? "hold" : "sell";
-  const inp = d.inputs || {};
-  const peers = inp.peers || [];
-
-  return `
-    <div class="grid-4">
-      <div class="kpi"><div class="label">종목</div><div class="value">${escapeHtml(d.name)}</div><div class="sub">${d.ticker} · ${escapeHtml(d.sector)}</div></div>
-      <div class="kpi"><div class="label">현재가</div><div class="value">${fmt.krw(d.current_price)}</div><div class="sub">시총 ${bigKrwAuto(d.market_cap)}</div></div>
-      <div class="kpi"><div class="label">⭐ SY 주당적정가 (mid)</div><div class="value" style="color:var(--accent)">${fmt.krw(d.fair_price_mid)}</div><div class="sub">${fmt.krw(d.fair_price_min)} ~ ${fmt.krw(d.fair_price_max)}</div></div>
-      <div class="kpi"><div class="label">상승여력</div><div class="value ${d.upside_per_share>=0?'pos':'neg'}">${fmt.pct(d.upside_per_share)}</div><div class="sub"><span class="tag ${ratingCls}">${d.rating}</span></div></div>
-    </div>
-
-    <div class="card" style="background:rgba(79,209,197,0.06)">
-      <h3>⭐ SY 주당적정가 = 종합 기업가치 ÷ 발행주식수</h3>
-      <table>
-        <tr class="no-hover"><td>종합 기업가치 (mid)</td><td><strong>${bigKrwAuto(d.enterprise_mid)}</strong></td></tr>
-        <tr class="no-hover"><td>÷ 발행주식수</td><td>${fmt.num(d.shares_outstanding, 0)} 주</td></tr>
-        <tr class="no-hover" style="background:var(--bg-elev-2)"><td><strong>= SY 주당적정가</strong></td><td><strong style="color:var(--accent)">${fmt.krw(d.fair_price_mid)}</strong></td></tr>
-        <tr class="no-hover"><td>현재가</td><td>${fmt.krw(d.current_price)}</td></tr>
-        <tr class="no-hover"><td>주당 상승여력</td><td class="${d.upside_per_share>=0?'pos':'neg'}"><strong>${fmt.pct(d.upside_per_share)}</strong></td></tr>
-      </table>
-    </div>
-
-    <div class="card">
-      <h3>3접근법 결과</h3>
-      <table>
-        <thead><tr><th>접근법</th><th>min</th><th>중간</th><th>max</th><th>vs 시총</th></tr></thead>
-        <tbody>
-          <tr class="no-hover">
-            <td><strong>수익가치접근법</strong></td>
-            <td>${bigKrwAuto(d.income_min)}</td>
-            <td><strong>${bigKrwAuto(d.income_mid)}</strong><div class="muted" style="font-size:10px">주당 ${perShareKrw(d.income_mid, d.shares_outstanding)}</div></td>
-            <td>${bigKrwAuto(d.income_max)}</td>
-            <td class="${d.income_mid > d.market_cap ? 'pos' : 'neg'}">${d.market_cap ? fmt.pct((d.income_mid - d.market_cap)/d.market_cap) : '-'}</td>
-          </tr>
-          <tr class="no-hover">
-            <td><strong>자산가치접근법</strong></td>
-            <td>${bigKrwAuto(d.asset_liquidation)}</td>
-            <td><strong>${bigKrwAuto(d.asset_book)}</strong><div class="muted" style="font-size:10px">주당 ${perShareKrw(d.asset_book, d.shares_outstanding)}</div></td>
-            <td>${bigKrwAuto(d.asset_book)}</td>
-            <td class="${d.asset_book > d.market_cap ? 'pos' : 'neg'}">${d.market_cap ? fmt.pct((d.asset_book - d.market_cap)/d.market_cap) : '-'}</td>
-          </tr>
-          <tr class="no-hover">
-            <td><strong>상대가치접근법</strong></td>
-            <td>${bigKrwAuto(d.market_min)}</td>
-            <td><strong>${bigKrwAuto(d.market_mid)}</strong><div class="muted" style="font-size:10px">주당 ${perShareKrw(d.market_mid, d.shares_outstanding)}</div></td>
-            <td>${bigKrwAuto(d.market_max)}</td>
-            <td class="${d.market_mid > d.market_cap ? 'pos' : 'neg'}">${d.market_cap ? fmt.pct((d.market_mid - d.market_cap)/d.market_cap) : '-'}</td>
-          </tr>
-          <tr class="no-hover" style="border-top:2px solid var(--accent);background:var(--bg-elev-2)">
-            <td><strong>★ 종합 기업가치</strong></td>
-            <td>${bigKrwAuto(d.enterprise_min)}</td>
-            <td><strong style="color:var(--accent)">${bigKrwAuto(d.enterprise_mid)}</strong><div class="muted" style="font-size:10px">주당 ${perShareKrw(d.enterprise_mid, d.shares_outstanding)}</div></td>
-            <td>${bigKrwAuto(d.enterprise_max)}</td>
-            <td class="${d.upside_mid>=0?'pos':'neg'}"><strong>${fmt.pct(d.upside_mid)}</strong></td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
-
-    <div class="grid-2">
-      <div class="card">
-        <h3>모델별 산출 내역</h3>
-        <table>
-          <thead><tr><th>접근법</th><th>방법</th><th class="text-right">기업가치</th></tr></thead>
-          <tbody>
-          ${d.detail_rows.map(r => `
-            <tr class="no-hover">
-              <td class="muted">${escapeHtml(r.approach)}</td>
-              <td>${escapeHtml(r.method)}</td>
-              <td><strong>${bigKrwAuto(r.value)}</strong></td>
-            </tr>`).join("")}
-          </tbody>
-        </table>
-        ${(d.notes || []).length ? `<div class="muted" style="margin-top:8px">${d.notes.join(" / ")}</div>` : ""}
-      </div>
-
-      <div class="card">
-        <h3>입력값 요약</h3>
-        <table>
-          <tr class="no-hover"><td>매출</td><td>${bigKrwAuto(inp.revenue)}</td></tr>
-          <tr class="no-hover"><td>영업이익</td><td>${bigKrwAuto(inp.operating_income)}</td></tr>
-          <tr class="no-hover"><td>당기순이익</td><td>${bigKrwAuto(inp.net_income)}</td></tr>
-          <tr class="no-hover"><td>EBITDA</td><td>${bigKrwAuto(inp.ebitda)}</td></tr>
-          <tr class="no-hover"><td>FCFF</td><td>${bigKrwAuto(inp.fcf)}</td></tr>
-          <tr class="no-hover"><td>자산총계</td><td>${bigKrwAuto(inp.total_assets)}</td></tr>
-          <tr class="no-hover"><td>부채총계</td><td>${bigKrwAuto(inp.total_liabilities)}</td></tr>
-          <tr class="no-hover"><td>순자산</td><td>${bigKrwAuto(inp.total_equity)}</td></tr>
-          <tr class="no-hover"><td>순부채</td><td>${bigKrwAuto(inp.net_debt)}</td></tr>
-          <tr class="no-hover"><td>WACC</td><td><strong>${(inp.wacc*100).toFixed(2)}%</strong> <span class="muted" style="font-size:11px">(Rf ${(inp.risk_free_rate*100).toFixed(2)}% + β ${inp.beta?.toFixed(2)} × MRP ${(inp.market_risk_premium*100).toFixed(2)}%)</span></td></tr>
-          <tr class="no-hover"><td>실효세율 (Tc)</td><td>${(inp.tax_rate*100).toFixed(1)}%</td></tr>
-          <tr class="no-hover"><td>단기 성장률 (1~5y)</td><td>${(inp.growth_rate_short*100).toFixed(1)}% <span class="muted" style="font-size:11px">= ROE × (1 - 배당성향 ${(inp.dividend_payout_ratio*100).toFixed(0)}%)</span></td></tr>
-          <tr class="no-hover"><td>장기 성장률 (6~10y)</td><td>${(inp.growth_rate_long*100).toFixed(1)}%</td></tr>
-          <tr class="no-hover"><td>영구 성장률</td><td>${(inp.terminal_growth*100).toFixed(1)}%</td></tr>
-          <tr class="no-hover"><td>예측기간</td><td>${inp.forecast_years}년</td></tr>
-        </table>
-      </div>
-    </div>
-
-    <div class="card">
-      <h3>피어 비교군 (상대가치 산출 기준)</h3>
-      <table>
-        <thead><tr><th>피어</th><th>PER</th><th>PBR</th><th>52W β</th></tr></thead>
-        <tbody>
-        ${peers.length ? peers.map(p => `
-          <tr class="no-hover">
-            <td>${escapeHtml(p.name || '')}</td>
-            <td>${p.per ?? '-'}</td>
-            <td>${p.pbr ?? '-'}</td>
-            <td>${p.beta_52w ?? '-'}</td>
-          </tr>
-        `).join("") : `<tr class="no-hover"><td colspan="4" class="muted">개별 피어 정보 없음 — 섹터 평균 멀티플 사용</td></tr>`}
-          <tr class="no-hover" style="background:var(--bg-elev-2)">
-            <td><strong>피어 평균 (사용값)</strong></td>
-            <td><strong>${inp.peer_per_avg?.toFixed(2)}</strong></td>
-            <td><strong>${inp.peer_pbr_avg?.toFixed(2)}</strong></td>
-            <td>—</td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
-
-    <div class="card" style="background:var(--bg-elev-2);font-size:12px">
-      <h3 style="font-size:13px;margin-bottom:8px">투자 등급 기준 <span class="muted" style="font-weight:400">／ RATING THRESHOLDS</span></h3>
-      <p class="muted" style="margin:0 0 8px">주당 상승여력 = (SY 주당적정가 − 현재가) ÷ 현재가. 아래 구간별 등급 부여.</p>
-      <table style="font-size:12px">
-        <thead><tr><th style="width:18%">등급</th><th style="width:22%">기준 (상승여력)</th><th>해석</th></tr></thead>
-        <tbody>
-          <tr class="no-hover"><td><span class="tag strong-buy">STRONG_BUY</span></td><td><strong>≥ +30%</strong></td><td>강한 저평가 — 적극 매수 권고</td></tr>
-          <tr class="no-hover"><td><span class="tag buy">BUY</span></td><td>+15% ~ +30%</td><td>저평가 — 매수 권고</td></tr>
-          <tr class="no-hover"><td><span class="tag buy">ACCUMULATE</span></td><td>+5% ~ +15%</td><td>소폭 저평가 — 분할 매수</td></tr>
-          <tr class="no-hover"><td><span class="tag hold">HOLD</span></td><td>−5% ~ +5%</td><td>적정가 — 보유</td></tr>
-          <tr class="no-hover"><td><span class="tag sell">REDUCE</span></td><td>−15% ~ −5%</td><td>소폭 고평가 — 비중 축소</td></tr>
-          <tr class="no-hover"><td><span class="tag sell">SELL</span></td><td>−30% ~ −15%</td><td>고평가 — 매도 권고</td></tr>
-          <tr class="no-hover"><td><span class="tag sell">STRONG_SELL</span></td><td>&lt; −30%</td><td>강한 고평가 — 즉시 매도</td></tr>
-        </tbody>
-      </table>
-      <p class="muted" style="margin:8px 0 0;font-size:11px">※ 이 등급은 SY 평가법(3접근법 종합) 기반 알고리즘 산출값입니다. 시장 변동성·이슈·뉴스 등은 별도 고려 필요.</p>
-    </div>
-  `;
+  const upside = d.upside_per_share || 0;
+  return renderSySummary(d, syRating(upside), upside, false) + renderSyDetailSections(d);
 }
 
 // ---------- NEWS (topical) ----------
 async function renderNews(root) {
   root.innerHTML = `
-    <h1 class="page-title">토픽 뉴스<span class="muted">／ 22 TOPICS</span></h1>
-    ${metaStrip('§08·NEWS', 'POLICY · FINANCE', 'INDUSTRY · TECH', 'BING NEWS RSS · 1H CACHE')}
-    <p class="page-sub">금융 · 부동산 · 정부/경제/청년/주택정책 · 청약 / 반도체 · 2차전지 · AI · 바이오 · 자동차 · 조선·방산 · IT · 글로벌 / 가상자산 · 세제 · 노동 · 복지.</p>
+    <h1 class="page-title">뉴스</h1>
     <div id="topics" class="loading">불러오는 중…</div>
   `;
   try {
     const data = await api("/api/news/topics?n=5");
     const html = Object.entries(data).map(([topic, items]) => `
       <div class="card">
-        <h3>📰 ${escapeHtml(topic)} <span class="muted" style="font-weight:400">(${items.length})</span></h3>
+        <h3>${escapeHtml(topic)} <span class="muted" style="font-weight:400">(${items.length})</span></h3>
         ${renderNewsList(items)}
       </div>
     `).join("");
@@ -1540,9 +1189,7 @@ async function renderNews(root) {
 // ---------- ANALYTICS ----------
 async function renderAnalytics(root) {
   root.innerHTML = `
-    <h1 class="page-title">Admin Console<span class="muted">／ OPERATIONS</span></h1>
-    ${typeof metaStrip === 'function' ? metaStrip('OWNER ONLY', 'PRIVATE', 'INTERNAL') : ''}
-    <p class="page-sub">운영자 전용 화면 (인증 필요).</p>
+    <h1 class="page-title">Admin Console</h1>
 
     <div class="card" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
       <span class="muted" style="font-family:var(--mono);font-size:11px;letter-spacing:0.05em">PERIOD:</span>

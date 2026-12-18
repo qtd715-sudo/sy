@@ -5,7 +5,7 @@
   position: fixed; right: 16px; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); z-index: 900;
   display: flex; align-items: center; gap: 8px;
   padding: 10px 14px; border: 1px solid var(--accent); border-radius: 999px;
-  background: var(--accent); color: #fff; font: 600 12px/1 var(--mono); cursor: pointer;
+  background: var(--accent); color: #fff; font: 400 12px/1 var(--mono); cursor: pointer;
   box-shadow: 0 4px 14px rgba(0, 0, 0, .18);
 }
 .api-fab b { background: #fff; color: var(--accent); border-radius: 999px; padding: 2px 7px; font-size: 11px; }
@@ -19,11 +19,11 @@
 }
 .api-drawer.open { transform: none; visibility: visible; }
 .api-head { position: sticky; top: 0; z-index: 1; background: var(--bg-elev); display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; padding: 14px 16px; border-bottom: 1px solid var(--line); }
-.api-head b { font: 600 14px var(--mono); }
+.api-head b { font: 400 14px var(--mono); }
 .api-sub { color: var(--text-dim); font-size: 11.5px; margin-top: 3px; }
 .api-btn {
   border: 1px solid var(--line-strong); background: var(--bg-elev); color: var(--text);
-  padding: 4px 10px; border-radius: 4px; font: 500 11px var(--mono); cursor: pointer; white-space: nowrap;
+  padding: 4px 10px; border-radius: 4px; font: 400 11px var(--mono); cursor: pointer; white-space: nowrap;
 }
 .api-btn:hover { background: var(--bg-elev-2); }
 .api-btn.right { margin-left: auto; }
@@ -31,10 +31,10 @@
 .api-mcp { padding: 12px 16px; border-bottom: 1px solid var(--line); background: var(--bg-elev-2); }
 .api-mcp-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 12px; }
 .api-mcp-head code { font: 11px var(--mono); color: var(--text-dim); overflow-wrap: anywhere; flex: 1; min-width: 0; }
-.api-ok { color: var(--pos); font: 600 12px var(--mono); margin: 10px 0 6px; }
+.api-ok { color: var(--pos); font: 400 12px var(--mono); margin: 10px 0 6px; }
 .mcp-tools { list-style: none; margin: 0 0 10px; padding: 0; display: grid; gap: 6px; }
 .mcp-tools li { display: grid; gap: 2px; font-size: 11.5px; color: var(--text-dim); }
-.mcp-tools code { font: 600 11.5px var(--mono); color: var(--text); }
+.mcp-tools code { font: 400 11.5px var(--mono); color: var(--text); }
 
 .api-keyrow { display: flex; align-items: center; gap: 8px; padding: 10px 16px; border-bottom: 1px solid var(--line); font-size: 11px; color: var(--text-dim); }
 .api-keyrow input { flex: 1; min-width: 0; padding: 4px 8px; border: 1px solid var(--line-strong); border-radius: 4px; font: 11px var(--mono); background: var(--bg-elev); color: var(--text); }
@@ -44,7 +44,7 @@
 .api-entry { border-bottom: 1px solid var(--line); }
 .api-entry.open { background: var(--bg-elev-2); }
 .api-row { display: flex; align-items: center; gap: 8px; width: 100%; padding: 9px 16px; border: 0; background: none; text-align: left; cursor: pointer; color: var(--text); }
-.api-method { font: 700 10px var(--mono); padding: 2px 5px; border-radius: 3px; border: 1px solid var(--line-strong); flex: none; }
+.api-method { font: 400 10px var(--mono); padding: 2px 5px; border-radius: 3px; border: 1px solid var(--line-strong); flex: none; }
 .api-method.m-post { background: var(--accent); color: #fff; border-color: var(--accent); }
 .api-path { font: 11.5px var(--mono); flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .api-meta { font: 10.5px var(--mono); color: var(--text-dim); flex: none; }
@@ -52,7 +52,7 @@
 .api-meta.bad { color: var(--neg); }
 .api-detail { padding: 0 16px 12px; }
 .api-tabs { display: flex; gap: 4px; align-items: center; margin-bottom: 6px; flex-wrap: wrap; }
-.api-tabs button[data-act="tab"] { border: 0; border-bottom: 2px solid transparent; background: none; padding: 4px 6px; font: 500 11px var(--mono); color: var(--text-dim); cursor: pointer; }
+.api-tabs button[data-act="tab"] { border: 0; border-bottom: 2px solid transparent; background: none; padding: 4px 6px; font: 400 11px var(--mono); color: var(--text-dim); cursor: pointer; }
 .api-tabs button[data-act="tab"].on { color: var(--text); border-bottom-color: var(--accent); }
 .api-tabs button[disabled] { opacity: .4; cursor: not-allowed; }
 .api-code {
@@ -69,7 +69,7 @@
 .sim-slider { padding: 10px 0; border-top: 1px solid var(--line); }
 .sim-slider:first-of-type { border-top: 0; }
 .sim-slider-head { display: flex; justify-content: space-between; font-size: 12.5px; }
-.sim-slider-head output { font: 600 12.5px var(--mono); }
+.sim-slider-head output { font: 400 12.5px var(--mono); }
 .sim-slider input[type="range"] { width: 100%; margin: 8px 0 2px; accent-color: var(--accent); }
 .sim-slider-base { font-size: 11px; }
 .sim-result { display: grid; gap: 16px; min-width: 0; transition: opacity .12s; }
@@ -79,12 +79,12 @@
 .sim-kpis { display: flex; flex-wrap: wrap; gap: 20px 32px; margin-top: 10px; }
 .sim-kpi { display: grid; gap: 2px; }
 .sim-kpi span { font-size: 11px; color: var(--text-dim); }
-.sim-kpi b { font: 600 18px var(--mono); }
+.sim-kpi b { font: 400 18px var(--mono); }
 .sim-kpi.main b { font-size: 28px; }
 .sim-kpi small { font: 11px var(--mono); color: var(--text-dim); }
 .sim-proof { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); font: 11px var(--mono); color: var(--text-dim); }
 .sim-proof code { color: var(--text); }
-.proof-badge { background: var(--pos); color: #fff; padding: 2px 8px; border-radius: 3px; font-weight: 600; }
+.proof-badge { background: var(--pos); color: #fff; padding: 2px 8px; border-radius: 3px; font-weight: 400; }
 
 .ff { display: grid; gap: 8px; }
 .ff-row { display: grid; grid-template-columns: 64px minmax(80px, 1fr) minmax(0, 250px); gap: 12px; align-items: center; font-size: 12px; }
@@ -100,11 +100,11 @@
 
 .sens { border-collapse: collapse; width: 100%; font: 11.5px var(--mono); }
 .sens th, .sens td { padding: 7px 8px; text-align: right; border: 1px solid var(--line); white-space: nowrap; }
-.sens th { background: var(--bg-elev-2); color: var(--text-dim); font-weight: 500; }
-.sens th.cur { color: var(--text); font-weight: 700; }
-.sens td.cur { outline: 2px solid var(--accent); outline-offset: -2px; font-weight: 700; }
+.sens th { background: var(--bg-elev-2); color: var(--text-dim); font-weight: 400; }
+.sens th.cur { color: var(--text); font-weight: 400; }
+.sens td.cur { outline: 2px solid var(--accent); outline-offset: -2px; font-weight: 400; }
 
-.sim-models th { text-align: left; font-size: 11px; color: var(--text-dim); font-weight: 500; padding-bottom: 6px; }
+.sim-models th { text-align: left; font-size: 11px; color: var(--text-dim); font-weight: 400; padding-bottom: 6px; }
 .sim-models th.right { text-align: right; }
 .sim-notes { margin: 10px 0 0; padding-left: 18px; font-size: 11.5px; }
 
@@ -112,10 +112,10 @@
 .sim-custom-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px 14px; margin-bottom: 12px; }
 .sim-custom label { display: grid; gap: 4px; font-size: 12px; }
 .sim-custom input { padding: 6px 8px; border: 1px solid var(--line-strong); border-radius: 4px; font: 12px var(--mono); background: var(--bg-elev); color: var(--text); min-width: 0; }
-.sim-custom button[type="submit"] { padding: 8px 16px; border: 1px solid var(--accent); background: var(--accent); color: #fff; border-radius: 4px; cursor: pointer; font-weight: 600; }
+.sim-custom button[type="submit"] { padding: 8px 16px; border: 1px solid var(--accent); background: var(--accent); color: #fff; border-radius: 4px; cursor: pointer; font-weight: 400; }
 .sim-custom-note { font-size: 11px; margin-left: 10px; }
 
-.sim-link { font: 500 11px var(--mono); margin-left: 8px; color: var(--text); text-decoration: underline; }
+.sim-link { font: 400 11px var(--mono); margin-left: 8px; color: var(--text); text-decoration: underline; }
 
 @media (max-width: 860px) {
   .sim-layout { grid-template-columns: minmax(0, 1fr); }
@@ -125,3 +125,6 @@
   .ff-mcap { top: 0; }
   .ff-mcap span { position: static; padding-left: 4px; }
 }
+
+/* 코드(curl·JSON)만 기기 기본 고정폭 폰트 — 줄 맞춤 유지, 다운로드 없음 */
+pre, code, .api-code, .api-path { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; }
