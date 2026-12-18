@@ -236,10 +236,7 @@
       const scroll = drawer.scrollTop;
       drawer.innerHTML = `
         <header class="api-head">
-          <div>
-            <b>API 콘솔</b>
-            <div class="api-sub">이 화면을 만든 실제 호출 — 그대로 사내 시스템에서 재현 가능</div>
-          </div>
+          <b>API · MCP</b>
           <button class="api-btn" data-act="close" aria-label="닫기">닫기</button>
         </header>
         ${mcpPanelHtml()}
@@ -289,9 +286,7 @@
     const mode = params.mode === "custom" ? "custom" : "ticker";
     const q = params.q || "";
     root.innerHTML = `
-      <h1 class="page-title">가정 시뮬레이터<span class="muted">／ COMPUTE API · LIVE</span></h1>
-      ${metaStrip("§06·SIMULATOR", "POST /api/v1/valuations/compute", "결정론적 재계산", "LLM 미개입")}
-      <p class="page-sub">가정을 바꾸면 계산 엔진 API 가 즉시 다시 계산합니다. 같은 입력은 언제나 같은 결과 — 화면에 보이는 모든 숫자는 우측 하단 API 콘솔의 호출로 재현할 수 있습니다.</p>
+      <h1 class="page-title">가정 시뮬레이터</h1>
       <div class="page-tabs">
         <button class="tab ${mode === "ticker" ? "active" : ""}" data-mode="ticker">상장사 (종목 검색)</button>
         <button class="tab ${mode === "custom" ? "active" : ""}" data-mode="custom">직접 입력 (비상장 · 딜 타깃)</button>
@@ -308,7 +303,7 @@
     if (mode === "ticker") {
       entry.innerHTML = `
         <form id="simForm" class="page-search">
-          <input id="simInp" type="text" value="${esc(q)}" placeholder="기업명 또는 종목코드 — 예: 삼성전자, 005930" autocomplete="off">
+          <input id="simInp" type="text" value="${esc(q)}" placeholder="기업명 또는 종목코드" autocomplete="off">
           <button type="submit">불러오기</button>
         </form>`;
       const inp = $("#simInp");
@@ -523,17 +518,17 @@
       </div>
 
       <div class="card">
-        <h3>접근법별 가치 범위 <span class="muted" style="font-size:11px">／ min ~ mid ~ max</span></h3>
+        <h3>접근법별 가치 범위</h3>
         ${rangeBarsHtml(r)}
       </div>
 
       <div class="card">
-        <h3>DCF 민감도 <span class="muted" style="font-size:11px">／ WACC × 영구성장률 → DCF 기업가치</span></h3>
+        <h3>DCF 민감도</h3>
         ${sensitivityHtml(data.sensitivity, inp)}
       </div>
 
       <div class="card">
-        <h3>모델별 산출값 <span class="muted" style="font-size:11px">／ 기준 대비</span></h3>
+        <h3>모델별 산출값</h3>
         <table class="kpi-table sim-models">
           <tr><th>접근법</th><th>모델</th><th class="right">기준</th><th class="right">시나리오</th><th class="right">Δ</th></tr>
           ${(r.detail_rows || []).map(row => {
@@ -547,9 +542,8 @@
       </div>
 
       <div class="card">
-        <h3>이 결과를 만든 요청 <span class="muted" style="font-size:11px">／ POST /api/v1/valuations/compute</span></h3>
+        <h3>이 결과를 만든 요청</h3>
         <pre class="api-code">${esc(reqPreview)}</pre>
-        <div class="muted" style="font-size:12px">전체 요청·응답과 curl / MCP tool call 은 우측 하단 <b>&lt;/&gt; API</b> 콘솔에서 복사할 수 있습니다.</div>
       </div>`;
   }
 })();
